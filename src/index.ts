@@ -4,8 +4,12 @@ import bcrypt from 'bcrypt';
 import "dotenv/config";
 import {signupSchema,signinSchema}  from "./validation.js";
 import jwt from "jsonwebtoken";
+import userMiddelare from "../middelware/userAuth.js";
+import cookieParser from "cookie-parser";
+
 const app=express();
 app.use(express.json());
+app.use(cookieParser());
 
 const connectionPoll=new Pool({
     connectionString:Bun.env.DATABASE_URL
@@ -106,13 +110,17 @@ app.post("/signin",async(req:Request,res:Response)=>{
     }catch(err){
         const error=err as Error;
         res.status(403).json({
-            
+
             message:"Somnething went wrong"+error.message
         })
     }
 
 })
-
+app.post("/check",userMiddelare,async(req,res)=>{
+    res.json({
+        message:'User auth'
+    })
+})
 app.listen(4000,()=>{
     console.log("Server started ");
 })
