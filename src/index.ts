@@ -2,8 +2,8 @@ import express, { Request, Response } from "express";
 import {Pool} from 'pg';
 import bcrypt from 'bcrypt';
 import "dotenv/config";
-import {z} from 'zod';
-import signupSchema  from "./validation.js";
+import {signupSchema,signinSchema}  from "./validation.js";
+import jwt from "jsonwebtoken";
 const app=express();
 app.use(express.json());
 
@@ -16,11 +16,12 @@ interface signup{
     email:string,
     password:string
 }
-// reaming 
-// zod inout cvalidation
-// password hasing 
-
-
+interface User {
+    id: number;
+    username: string;
+    email: string;
+    password: string;
+}
 app.post("/signup",async(req:Request<{},{},signup>,res:Response)=>{
     // const {username,email,password}=req.body;
     const result=signupSchema.safeParse(req.body);
@@ -31,7 +32,7 @@ app.post("/signup",async(req:Request<{},{},signup>,res:Response)=>{
         });
         return;
     }
-    console.log(result);
+    // console.log(result);
     const {username,email,password}=result.data;
 
     try{
@@ -59,6 +60,56 @@ app.post("/signup",async(req:Request<{},{},signup>,res:Response)=>{
         })
     }
     
+})
+
+app.post("/signin",async(req:Request,res:Response)=>{
+    const result=signinSchema.safeParse(req.body);
+
+    console.log("data",result);
+    if(!result.success){
+          res.status(403).json({
+            message:"validation error: "+result?.error?.issues[0]?.message
+        });
+        return;
+    }
+    try{
+         const{email,password}=result?.data;
+        // check whether user is exist ?
+        const checkUserIsExit=await connectionPoll.query<User>(
+            `SELECT * from users WHERE email=$1`,[email]
+        )
+        if(checkUserIsExit.rowCount===0 || !checkUserIsExit?.rows[0]){
+            res.status(403).json({
+                message:'wrong email id or user not Exist ! Please Signup'
+            });
+            return;
+        }
+
+        console.log("user data",checkUserIsExit?.rows[0]);
+        const hashPassword=checkUserIsExit?.rows[0].password;
+        const checkPasswordIsValide=await bcrypt.compare(password,hashPassword);
+        console.log(checkPasswordIsValide);
+        if(!checkPasswordIsValide){
+            res.status(403).json({
+                message:"Wrong Password !"
+            });
+            return
+        }
+        const userId=checkUserIsExit?.rows[0]?.id;
+        const token=jwt.sign({
+            id:userId
+        },"Raj@2004");
+        res.cookie("token",token);
+        res.json({
+            message:checkUserIsExit.rows[0].username+" you are Signin sucessfully!"
+        })
+    }catch(err){
+        const error=err as Error;
+        res.status(403).json({
+            message:"Somnething went wrong"+error.message
+        })
+    }
+
 })
 
 app.listen(4000,()=>{
