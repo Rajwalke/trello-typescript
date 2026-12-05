@@ -19,6 +19,10 @@ const signinSchema=z.object({
          .regex(/[a-z]/, 'At least one lowercase  in password')
          .regex(/[0-9]/, 'At least one number  in password')
          .regex(/[^A-Za-z0-9]/, 'At least one symbol  in password')
+});
+
+const createOrg=z.object({
+   orgName:z.string().min(2,'Org name musst be conatine 2 chacters')
 })
 
-export {signupSchema,signinSchema};
+export {signupSchema,signinSchema,createOrg};

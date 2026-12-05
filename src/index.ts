@@ -2,7 +2,7 @@ import express, { Request, Response } from "express";
 import {Pool} from 'pg';
 import bcrypt from 'bcrypt';
 import "dotenv/config";
-import {signupSchema,signinSchema}  from "./validation.js";
+import {signupSchema,signinSchema,createOrg}  from "./validation.js";
 import jwt from "jsonwebtoken";
 import userMiddelare from "../middelware/userAuth.js";
 import cookieParser from "cookie-parser";
@@ -116,11 +116,62 @@ app.post("/signin",async(req:Request,res:Response)=>{
     }
 
 })
+interface Org{
+    orgName:string
+}
+app.post("/organisation",userMiddelare,async(req:Request<{},{},Org>,res:Response)=>{
+    const result=createOrg.safeParse(req.body);
+    const userid=req.userid;
+    // console.log("userid",userid);
+    try{
+        if(!result.success){
+          res.status(403).json({
+            message:"validation error: "+result?.error?.issues[0]?.message
+        });
+        return;
+        }
+    const {orgName}=result.data;
+    // console.log("OrgNam",orgName)
+    // // check wheather the same org is cerated 
+    const checkoRG=await connectionPoll.query(`
+        SELECT orgName FROM org WHERE adminId=$1 AND orgName=$2         
+        `,[userid,orgName]);
+    // console.log("check org",checkoRG.rows[0]);
+    if(checkoRG.rowCount===1){
+        res.status(403).json({
+            message:checkoRG.rows[0].orgname+" Organisation is alredy exist"
+        });
+        return;
+    }
+    const addOrg=await connectionPoll.query(
+        `INSERT INTO org (orgName,adminId) VALUES ($1,$2) RETURNING id;`,
+        [orgName,userid]
+    )
+    console.log("add org",addOrg);
+    if(!addOrg.rowCount){
+        res.status(403).json({
+            message:"Something went wrong"
+        });
+        return;
+    }
+    res.json({
+        message:"organisation added"
+    });
+
+    }catch(err){
+        const error=err as Error;
+        res.status(403).json({
+            message:error.message
+        })
+    }
+
+    
+})
 app.post("/check",userMiddelare,async(req,res)=>{
     res.json({
         message:'User auth'
     })
-})
+});
 app.listen(4000,()=>{
     console.log("Server started ");
 })
